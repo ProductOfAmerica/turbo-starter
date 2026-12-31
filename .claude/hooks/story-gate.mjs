@@ -123,10 +123,13 @@ function hashWatched(root) {
 function recordPath(sessionId, root) {
 	if (!/^[\w-]+$/.test(sessionId ?? '')) throw new Error(`unexpected session_id: ${sessionId}`);
 	const checkout = createHash('sha1').update(root).digest('hex').slice(0, 8);
-	return join(tmpdir(), 'story-gate', `${sessionId}-${checkout}.json`);
+	// Not in the system temp folder: on a shared Linux machine, another user can own a folder there
+	// and swap the records in it.
+	return join(root, 'node_modules/.cache/story-gate', `${sessionId}-${checkout}.json`);
 }
 
-const isWatched = (path) => WATCHED.some((target) => path === target || path.startsWith(`${target}/`));
+const isWatched = (path) =>
+	!path.split(/[\\/]/).includes('..') && WATCHED.some((target) => path === target || path.startsWith(`${target}/`));
 
 function writeRecord(sessionId, root, hashes) {
 	const record = recordPath(sessionId, root);
@@ -142,7 +145,7 @@ function changedFiles(sessionId, root, now) {
 	if (existsSync(record)) {
 		const before = JSON.parse(readFileSync(record, 'utf8'));
 		const paths = new Set([...Object.keys(before), ...Object.keys(now)]);
-		return [...paths].filter((path) => before[path] !== now[path]);
+		return [...paths].filter((path) => isWatched(path) && before[path] !== now[path]);
 	}
 	const status = spawnSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all'], {
 		cwd: root,
