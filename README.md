@@ -137,7 +137,7 @@ Repository settings don't come with the template, so set these once on your own 
 1. In **Settings > General > Pull Requests**, select **Allow auto-merge**.
 2. In **Settings > Branches**, add a branch protection rule for `main`, select **Require status checks to pass before merging**, and require `build`. It appears in the search once CI has passed in the past week.
 
-Without the required check, Dependabot updates may merge before CI finishes. GitHub Free only offers these settings on public repositories, so on a private repository on that plan, delete `.github/workflows/dependabot-auto-merge.yml`.
+Until both are set, the workflow's job fails and the update stays open for you to merge. If you don't want auto-merge, delete `.github/workflows/dependabot-auto-merge.yml`. Do the same on a private repository on GitHub Free, which only offers these settings on public ones.
 
 ---
 

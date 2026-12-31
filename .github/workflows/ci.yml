@@ -49,6 +49,10 @@ on:
   pull_request:
     branches: [main]
 
+# These jobs run dependency code, and some repositories default to a token that can write.
+permissions:
+  contents: read
+
 # Cancel superseded PR runs; Dependabot force-pushes a rebase on every lockfile conflict.
 # Push events key on SHA so main-branch runs are never cancelled.
 concurrency:

@@ -1,9 +1,9 @@
 name: Dependabot Auto-merge
 
-# pull_request_target is required because Dependabot PRs get a read-only
-# GITHUB_TOKEN with the regular pull_request event. pull_request_target
-# runs in the context of the base branch with write permissions.
-on: pull_request_target
+# Not pull_request_target, which GitHub blocks in public repositories by default. Dependabot's
+# runs start with a read-only token, and the permissions below raise it. See
+# https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/automate-dependabot-with-actions
+on: pull_request
 
 permissions:
   pull-requests: write
@@ -20,11 +20,20 @@ jobs:
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
 
+      # Only arms auto-merge, which waits for the required checks. GitHub refuses, and this job
+      # fails, when the repository doesn't allow auto-merge or requires no check. Don't replace it
+      # with `gh pr merge --auto`, which merges at once if the pull request is already mergeable.
       - name: Auto-merge patch and minor updates
         if: >-
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
           steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: |
+          gh api graphql -f pullRequestId="$PR_ID" -f query='
+            mutation($pullRequestId: ID!) {
+              enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: SQUASH }) {
+                pullRequest { autoMergeRequest { enabledAt mergeMethod } }
+              }
+            }'
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
