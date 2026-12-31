@@ -7,7 +7,7 @@
 		"build": "next build",
 		"start": "next start",
 		"check-types": "next typegen && tsc --noEmit",
-		"test:e2e": "npx playwright test",
+		"test:e2e": "playwright test",
 		"analyze": "next analyze",
 		"storybook": "storybook dev -p 6006 --exact-port --ci",
 		"build:storybook": "storybook build",
