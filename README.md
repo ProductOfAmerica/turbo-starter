@@ -178,7 +178,7 @@ pnpm test                                           # unit tests, and every stor
   listed in `apps/web/vitest.config.mts`. In Storybook, tick Coverage in the testing widget, run
   the tests, and the report is served at `/coverage/index.html`.
 - While `pnpm storybook` runs, Storybook also serves an [MCP server](https://storybook.js.org/docs/ai/mcp/overview) at
-  `http://localhost:6006/mcp`, listed in `.mcp.json`. AI agents use it to look up components and their props and to run
+  `http://127.0.0.1:6006/mcp`, listed in `.mcp.json`. AI agents use it to look up components and their props and to run
   story tests. Claude Code asks you to approve the server once; if Storybook wasn't running when Claude Code started,
   reconnect it from `/mcp`.
 - `.claude/` holds the rules and hooks that keep Claude Code's UI work reusing components, documented in stories, and
