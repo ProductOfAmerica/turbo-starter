@@ -12,18 +12,17 @@ paths:
 
 # UI work: reuse components, document them in stories, prove it with story tests
 
-The Storybook MCP server gives agents its own instructions, both when it connects and from its `get-storybook-story-instructions` tool. Where they differ from this file, follow this file:
+The Storybook MCP server gives agents its own instructions when it connects, and more through the `storybook skills` commands those name. Where they differ from this file, follow this file:
 
 - In `packages/ui`, story types come from `@storybook/react`, never `@storybook/nextjs-vite`, which that package can't resolve.
-- `test-run` isn't the only way to run story tests. For the dark theme, or a `packages/ui` story file created after Storybook started, use the Vitest commands under Run the checks.
+- `test-run` isn't the only way to run story tests. For the dark theme, use the Vitest command under Run the checks.
 - Write a story for every variant, size and state the component styles, including those that don't change behavior.
 
 ## Before you build
 
-- Reuse before you write. With the Storybook MCP server connected (it runs while `pnpm storybook` does), call `docs-list`, then `docs-show` on the candidates. Without it, run `pnpm --filter web exec storybook tools docs list` and `... docs show --id ui-button` (an undocumented CLI that reads the same docs without a server), or read the stories in `packages/ui/stories` and `apps/web/stories`.
-- Use only props that the docs or stories show. Docgen leaves out props from Radix, Base UI and native elements, so each component's description lists those it takes.
-- The manifest has no props or description for Combobox and for app components that take no props; read their story files instead.
-- Import UI components from `@repo/ui/components/<name>` and app components with `@/`. The manifest's import line for app components says `from 'web'`, which doesn't resolve.
+- Reuse before you write. With the Storybook MCP server connected (it runs while `pnpm storybook` does), call `docs-list`, then `docs-show` on the candidates. Without it, run `pnpm --filter web exec storybook tools docs list` and `... docs show --id ui-button` (the same docs, without a server), or read the stories in `packages/ui/stories` and `apps/web/stories`.
+- Use only props that the docs or stories show. They list Radix and Base UI props, but only count native attributes (`extends ButtonHTMLAttributes`), so each component's description names the ones that matter.
+- Import UI components from `@repo/ui/components/<name>` and app components with `@/`.
 - New reusable UI goes in `packages/ui`; add shadcn components with `pnpm dlx shadcn@latest add <component> -c packages/ui`, and don't hand-edit the files the CLI writes. App-only UI goes in `apps/web/src/components`.
 
 ## Stories
@@ -38,7 +37,7 @@ The one Storybook, configured in `apps/web/.storybook`, renders both folders and
 
 - CSF 3: `const meta = { component: X } satisfies Meta<typeof X>`, with test helpers from `storybook/test`. Types come from `@storybook/react` in `packages/ui` (it doesn't depend on Next.js, so use `<img>`, not next/image) and from `@storybook/nextjs-vite` in `apps/web`.
 - JSDoc on `meta` says what the component is for, when to use something else instead, its props (including the library and native ones), and ends with a one-line `@summary`. JSDoc on each story says what it shows and why you'd use it. The MCP docs tools serve this text to agents, so keep it accurate. `docs-show` prints the first three stories in full but only about 90 characters of each other story's JSDoc, so end a longer one with a one-line `@summary`.
-- Every prop gets a JSDoc description where it's declared, which the MCP docs show next to it: above the prop in the component's type, above the key in `cva({ variants })` for a variant, or, for a prop only a dependency declares, in a typed redeclaration in the signature (`& { /** ... */ open?: React.ComponentProps<typeof X>['open'] }`). `asChild` is exempt. A description in a story's `argTypes` doesn't reach the MCP docs. `node scripts/check-stories.mjs --manifest` fails on a missing one.
+- Every prop our source declares gets a JSDoc description there, which the MCP docs show next to it: above the prop in the component's type, or above the key in `cva({ variants })` for a variant. A prop only a dependency declares shows that dependency's description, if it has one; to write our own, redeclare it in the signature (`& { /** ... */ open?: React.ComponentProps<typeof X>['open'] }`). `asChild` is exempt. A description in a story's `argTypes` doesn't reach the MCP docs. `node scripts/check-stories.mjs --manifest` fails on a missing one.
 - List compound parts in `subcomponents`, and show the canonical composition.
 - Write a story for each variant, size and state that the component styles, one concept per story: agents copy each story's snippet as a usage example. For anything that renders in a portal, add a story with it open, and query it with `screen`.
 - A story that renders the same as another and exists for its play function (keyboard navigation, Escape, a failure path) gets `tags: ['!manifest']`: it still runs as a test, but stays out of the docs agents read.
@@ -64,8 +63,7 @@ Every story runs axe, and in both themes a violation fails it.
 ## Run the checks
 
 - With the MCP server connected, run stories with its `test-run` tool. Otherwise run `pnpm test` (unit tests and stories, both themes), or one file with `pnpm --filter web exec vitest run ../../packages/ui/stories/button.stories.tsx` (paths are relative to `apps/web`), and in the dark theme with `pnpm --filter web exec cross-env STORY_THEME=dark vitest run ../../packages/ui/stories/button.stories.tsx`.
-- `test-run` checks the light theme only: it ignores `globals`, so `{ theme: 'dark' }` changes nothing. The hooks and `pnpm test` run dark too, or use the dark command above.
-- `test-run` silently leaves out stories from a story file created in `packages/ui` (outside `apps/web`, where Storybook runs) after Storybook started: they show as neither passing nor failing. Check that every story you asked for appears in its output; restart Storybook or run the new file with the Vitest command above.
+- `test-run` checks the light theme only and has no option for the theme. The hooks and `pnpm test` run dark too, or use the dark command above.
 - A new machine needs Chromium once: `pnpm --filter web exec playwright install chromium`.
 - `node scripts/check-stories.mjs` lists missing stories and accessibility exceptions. After `pnpm build:storybook`, add `--manifest` to also check the docs the MCP server serves.
 - Hooks in `.claude/settings.json` run the related story tests after your edits and again before you finish, along with the missing-story and type checks; failures come back to you to fix.

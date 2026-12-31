@@ -90,7 +90,10 @@ function CodeBlockCopyButton({
 	className,
 	onClick,
 	...props
-}: React.ComponentProps<typeof Button> & { value: string }) {
+}: React.ComponentProps<typeof Button> & {
+	/** Text the button copies to the clipboard. */
+	value: string;
+}) {
 	const [copied, setCopied] = React.useState(false);
 
 	React.useEffect(() => {

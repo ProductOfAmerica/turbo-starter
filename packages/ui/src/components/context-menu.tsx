@@ -39,6 +39,7 @@ function ContextMenuContent({
 	className,
 	...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content> & {
+	/** Side of the pointer the menu opens on. Defaults to 'right'. */
 	side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
 	return (

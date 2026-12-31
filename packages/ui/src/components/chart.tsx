@@ -45,6 +45,7 @@ function ChartContainer({
 }: React.ComponentProps<'div'> & {
 	/** Maps each data key to its `label`, optional `icon`, and either a single `color` or a `theme` with `light` and `dark` colors. Each color becomes a `--color-<key>` CSS variable inside the chart, and tooltips and legends read the labels and icons from here. */
 	config: ChartConfig;
+	/** The Recharts chart to fit to the container, such as `BarChart`. */
 	children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'];
 	/** Width and height in pixels the chart renders at until the container has been measured, such as during server rendering. Defaults to 320 by 200. */
 	initialDimension?: {

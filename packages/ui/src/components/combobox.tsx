@@ -50,7 +50,9 @@ function ComboboxInput({
 	showClear = false,
 	...props
 }: ComboboxPrimitive.Input.Props & {
+	/** Shows the arrow button that opens the list. Defaults to true. */
 	showTrigger?: boolean;
+	/** Shows a button that clears the selection while a value is selected. Defaults to false. */
 	showClear?: boolean;
 }) {
 	return (
@@ -206,6 +208,7 @@ function ComboboxChip({
 	showRemove = true,
 	...props
 }: ComboboxPrimitive.Chip.Props & {
+	/** Shows the button that removes the chip. Defaults to true. */
 	showRemove?: boolean;
 }) {
 	return (
