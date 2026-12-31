@@ -21,6 +21,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	statSync,
 	writeFileSync,
@@ -84,6 +85,31 @@ function worktrees(project) {
 		.map((line) => pathKey(line.slice('worktree '.length).trim()));
 }
 
+// Whether the directory at a listed path is still this repository's worktree. Git goes on listing
+// the path of a deleted worktree when another repository takes it, and any path that is locked. A
+// worktree's .git file names its entry in the repository, and the entry names the .git file. Only
+// files are read here, since git may not run in a directory that isn't trusted yet.
+function belongsTo(project, candidate) {
+	const git = spawnSync('git', ['rev-parse', '--git-common-dir'], {
+		cwd: project,
+		encoding: 'utf8',
+		windowsHide: true,
+	});
+	const dotGit = join(candidate, '.git');
+	if (git.status !== 0 || !existsSync(dotGit)) return false;
+	const real = (path) => pathKey(realpathSync(path));
+	const common = real(resolve(project, git.stdout.trim()));
+	// The main worktree holds the repository itself.
+	if (statSync(dotGit).isDirectory()) return real(dotGit) === common;
+	const pointer = readFileSync(dotGit, 'utf8').match(/^gitdir: (.+?)\r?$/m);
+	if (!pointer) return false;
+	const entry = resolve(candidate, pointer[1]);
+	const backPointer = join(entry, 'gitdir');
+	if (!existsSync(backPointer) || real(dirname(entry)) !== `${common}/worktrees`) return false;
+	const owner = resolve(entry, readFileSync(backPointer, 'utf8').trim());
+	return existsSync(owner) && real(owner) === real(dotGit);
+}
+
 // The checkout to check. The hook runs that checkout's scripts and node_modules, so it trusts
 // only the project Claude Code was started in (CLAUDE_PROJECT_DIR) and the project's own
 // worktrees, which cwd follows Claude into. Any other directory Claude visits, including one
@@ -95,7 +121,7 @@ function resolveRoot(cwd) {
 	if (!project) return null;
 	const candidate = cwd ? findRoot(cwd) : null;
 	if (!candidate || pathKey(candidate) === pathKey(project)) return project;
-	return worktrees(project).includes(pathKey(candidate)) ? candidate : project;
+	return worktrees(project).includes(pathKey(candidate)) && belongsTo(project, candidate) ? candidate : project;
 }
 
 function listFiles(path) {
@@ -123,10 +149,13 @@ function hashWatched(root) {
 function recordPath(sessionId, root) {
 	if (!/^[\w-]+$/.test(sessionId ?? '')) throw new Error(`unexpected session_id: ${sessionId}`);
 	const checkout = createHash('sha1').update(root).digest('hex').slice(0, 8);
-	return join(tmpdir(), 'story-gate', `${sessionId}-${checkout}.json`);
+	// Not in the system temp folder: on a shared Linux machine, another user can own a folder there
+	// and swap the records in it.
+	return join(root, 'node_modules/.cache/story-gate', `${sessionId}-${checkout}.json`);
 }
 
-const isWatched = (path) => WATCHED.some((target) => path === target || path.startsWith(`${target}/`));
+const isWatched = (path) =>
+	!path.split(/[\\/]/).includes('..') && WATCHED.some((target) => path === target || path.startsWith(`${target}/`));
 
 function writeRecord(sessionId, root, hashes) {
 	const record = recordPath(sessionId, root);
@@ -142,7 +171,7 @@ function changedFiles(sessionId, root, now) {
 	if (existsSync(record)) {
 		const before = JSON.parse(readFileSync(record, 'utf8'));
 		const paths = new Set([...Object.keys(before), ...Object.keys(now)]);
-		return [...paths].filter((path) => before[path] !== now[path]);
+		return [...paths].filter((path) => isWatched(path) && before[path] !== now[path]);
 	}
 	const status = spawnSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all'], {
 		cwd: root,

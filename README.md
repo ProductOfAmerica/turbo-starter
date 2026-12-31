@@ -137,7 +137,7 @@ Repository settings don't come with the template, so set these once on your own 
 1. In **Settings > General > Pull Requests**, select **Allow auto-merge**.
 2. In **Settings > Branches**, add a branch protection rule for `main`, select **Require status checks to pass before merging**, and require `build`. It appears in the search once CI has passed in the past week.
 
-Without the required check, Dependabot updates may merge before CI finishes. GitHub Free only offers these settings on public repositories, so on a private repository on that plan, delete `.github/workflows/dependabot-auto-merge.yml`.
+Until both are set, the workflow's job fails and the update stays open for you to merge. If you don't want auto-merge, delete `.github/workflows/dependabot-auto-merge.yml`. Do the same on a private repository on GitHub Free, which only offers these settings on public ones.
 
 ---
 
@@ -178,7 +178,7 @@ pnpm test                                           # unit tests, and every stor
   listed in `apps/web/vitest.config.mts`. In Storybook, tick Coverage in the testing widget, run
   the tests, and the report is served at `/coverage/index.html`.
 - While `pnpm storybook` runs, Storybook also serves an [MCP server](https://storybook.js.org/docs/ai/mcp/overview) at
-  `http://localhost:6006/mcp`, listed in `.mcp.json`. AI agents use it to look up components and their props and to run
+  `http://127.0.0.1:6006/mcp`, listed in `.mcp.json`. AI agents use it to look up components and their props and to run
   story tests. Claude Code asks you to approve the server once; if Storybook wasn't running when Claude Code started,
   reconnect it from `/mcp`.
 - `.claude/` holds the rules and hooks that keep Claude Code's UI work reusing components, documented in stories, and
