@@ -1,6 +1,7 @@
 ---
 
 paths:
+
 - "packages/ui/src/components/**"
 - "packages/ui/stories/**"
 - "packages/ui/tests/**"
