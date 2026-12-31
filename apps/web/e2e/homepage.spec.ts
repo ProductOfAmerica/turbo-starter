@@ -66,7 +66,7 @@ test.describe('Homepage rendering', () => {
 	test('full page screenshot matches baseline', async ({ page, _homePage }) => {
 		// Skip screenshot comparison in CI (font rendering differs across OS).
 		// Keep this inside the test: test.skip() at describe level skips every test in the group.
-		// Run locally with: npx playwright test --grep "screenshot"
+		// Run locally with: pnpm test:e2e --grep screenshot
 		test.skip(!!process.env.CI, 'Screenshot baselines are platform-specific');
 		await expect(page).toHaveScreenshot('homepage.png', {
 			fullPage: true,

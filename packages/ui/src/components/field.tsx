@@ -139,6 +139,7 @@ function FieldSeparator({
 	className,
 	...props
 }: React.ComponentProps<'div'> & {
+	/** Text centered on the line, such as "Or". Omit it for a plain line. */
 	children?: React.ReactNode;
 }) {
 	return (

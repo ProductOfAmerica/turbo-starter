@@ -30,6 +30,7 @@ function ToggleGroup({
 	VariantProps<typeof toggleVariants> & {
 		/** Gap between items in Tailwind spacing units (one unit is 0.25rem). 0 joins the items into one connected strip. Defaults to 2. */
 		spacing?: number;
+		/** Lays the items out in a row or a column. Defaults to 'horizontal'. */
 		orientation?: 'horizontal' | 'vertical';
 	}) {
 	return (

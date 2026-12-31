@@ -116,67 +116,62 @@ export function a11yExceptions(root = ROOT) {
 	return found;
 }
 
-// Windows paths differ in separators and drive-letter case.
-const samePath = (a, b) => {
-	const normalize = (path) => path.replaceAll('\\', '/').replace(/^[a-z]:/i, (drive) => drive.toLowerCase());
-	return normalize(a) === normalize(b);
-};
-
-// react-docgen-typescript returns nothing for a component without parameters, or for a
-// third-party component re-exported as is (`const Combobox = ComboboxPrimitive.Root`). Storybook
-// then leaves the entry's description, summary and subcomponents out too, but its stories stay.
-function expectedDocgenGap(source, name) {
-	const code = readFileSync(join(ROOT, source), 'utf8');
-	if (new RegExp(`function ${name}\\(\\)`).test(code)) return 'takes no props';
-	if (new RegExp(`const ${name} = \\w+\\.\\w+;`).test(code)) return 're-exports a third-party component';
-	return null;
+// The manifest keeps each component's docgen and story docs in files of their own, and points to them
+// as { $ref: '<file>#/components/<id>' }.
+function readRef({ $ref }) {
+	const [file, pointer] = $ref.split('#/');
+	const json = JSON.parse(readFileSync(join(ROOT, dirname(MANIFEST), file), 'utf8'));
+	return pointer.split('/').reduce((value, key) => value[key], json);
 }
 
-// Problems in the built manifest, and the components it documents without props or description.
+// Problems in the built manifest.
 function checkManifest(required) {
 	const { components } = JSON.parse(readFileSync(join(ROOT, MANIFEST), 'utf8'));
-	// Entry paths are story files relative to apps/web, such as ../../packages/ui/stories/button.stories.tsx.
-	const byStory = new Map(Object.values(components).map((entry) => [posix.join('apps/web', entry.path), entry]));
+	// Its paths are relative to apps/web, such as ../../packages/ui/stories/button.stories.tsx.
+	const repoPath = (path) => posix.join('apps/web', path);
+	const entries = Object.values(components).map(({ docgen, stories }) => ({
+		docgen: readRef(docgen),
+		docs: readRef(stories),
+	}));
+	const byStory = new Map(entries.map((entry) => [repoPath(entry.docs.path), entry]));
 	const problems = [];
-	const gaps = [];
 	for (const { source, story } of required) {
 		const entry = byStory.get(story);
 		if (!entry) {
 			problems.push(`${story}: no manifest entry (the story file is missing, or its meta has no component)`);
 			continue;
 		}
-		const documented = entry.reactDocgenTypescript?.filePath;
-		if (documented && !samePath(documented, join(ROOT, source))) {
-			problems.push(`${story}: meta.component is defined in ${documented}, not ${source}`);
+		const { docgen, docs } = entry;
+		const parts = [docgen, ...Object.values(docgen.subcomponents ?? {})];
+		for (const { name, error, reactComponentMeta } of parts) {
+			if (error || !reactComponentMeta) problems.push(`${story}: ${error?.message ?? `no docgen for ${name}`}`);
 		}
-		const error = entry.error ?? entry.reactDocgenTypescriptError ?? entry.reactDocgenError;
-		if (!documented || error) {
-			const gap = expectedDocgenGap(source, entry.name);
-			if (gap) gaps.push(`${entry.name} (${gap})`);
-			else problems.push(`${story}: ${error?.message ?? `no docgen for ${entry.name}`}`);
+		const documented = docgen.reactComponentMeta?.filePath;
+		if (documented && repoPath(documented) !== source) {
+			problems.push(`${story}: meta.component is defined in ${repoPath(documented)}, not ${source}`);
 		}
 		// A story that imports a UI component by a relative path makes the manifest tell agents to
 		// import it from '@repo/ui', which doesn't resolve.
 		const module = `@repo/ui/components/${basename(source, '.tsx')}`;
-		if (source.startsWith('packages/ui/') && !entry.import?.includes(`from '${module}'`)) {
-			problems.push(`${story}: the import line doesn't import ${entry.name} from '${module}'`);
+		if (source.startsWith('packages/ui/') && !docs.import?.includes(`from '${module}'`)) {
+			problems.push(`${story}: the import line doesn't import ${docgen.name} from '${module}'`);
 		}
-		for (const { name, error: storyError } of entry.stories ?? []) {
-			if (storyError) problems.push(`${story}: story ${name}: ${storyError.message}`);
+		if (docs.error) problems.push(`${story}: ${docs.error.message}`);
+		for (const { name, error } of Object.values(docs.stories)) {
+			if (error) problems.push(`${story}: story ${name}: ${error.message}`);
 		}
-		// Every prop needs a description, which the MCP docs show next to it. `asChild` is exempt (it
-		// means the same on every Radix part), and so is a part that re-exports a library component,
-		// which has no signature of ours to carry a comment.
-		for (const part of [entry, ...Object.values(entry.subcomponents ?? {})]) {
-			if (expectedDocgenGap(source, part.name) === 're-exports a third-party component') continue;
-			for (const [prop, { description }] of Object.entries(part.reactDocgenTypescript?.props ?? {})) {
-				if (!description && prop !== 'asChild') {
-					problems.push(`${story}: ${part.name} prop \`${prop}\` has no JSDoc description`);
+		// Every prop our source declares needs a description, which the MCP docs show next to it.
+		// `asChild` is exempt: it means the same on every Radix part.
+		for (const { name, reactComponentMeta } of parts) {
+			for (const [prop, { description, declarations = [] }] of Object.entries(reactComponentMeta?.props ?? {})) {
+				const ours = declarations.some(({ fileName }) => !fileName.includes('node_modules'));
+				if (ours && !description && prop !== 'asChild') {
+					problems.push(`${story}: ${name} prop \`${prop}\` has no JSDoc description`);
 				}
 			}
 		}
 	}
-	return { problems, gaps };
+	return problems;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -204,16 +199,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 		console.error(`\n${MANIFEST} not found. Run pnpm build:storybook first.`);
 		problems = ['no manifest'];
 	} else if (process.argv.includes('--manifest')) {
-		const manifest = checkManifest(required);
-		problems = manifest.problems;
-		console.log(
-			`\nIn the manifest without props or description (${manifest.gaps.length}): ${manifest.gaps.join(', ')}`
-		);
+		problems = checkManifest(required);
 		if (problems.length) {
 			console.error(`\n${problems.length} problem(s) in ${MANIFEST}:`);
 			for (const problem of problems) console.error(`  ${problem}`);
 		} else {
-			console.log(`${MANIFEST}: all ${required.length} components documented.`);
+			console.log(`\n${MANIFEST}: all ${required.length} components documented.`);
 		}
 	}
 	process.exitCode = missing.length || unexplained.length || problems.length ? 1 : 0;
